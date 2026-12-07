@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: airrigate-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airrigate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airrigate_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-airrigate}
+    ports:
+      - "5432:5432"
+    volumes:
+      - airrigate_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-airrigate} -d ${POSTGRES_DB:-airrigate}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: airrigate-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_NAME: ${APP_NAME:-airrigate-field-telemetry-api}
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-airrigate}:${POSTGRES_PASSWORD:-airrigate_pass}@db:5432/${POSTGRES_DB:-airrigate}
+      GATEWAY_KEY_PEPPER: ${GATEWAY_KEY_PEPPER:-airrigate-dev-pepper-secret}
+      MAX_TELEMETRY_BATCH_SIZE: ${MAX_TELEMETRY_BATCH_SIZE:-500}
+      FUTURE_TIMESTAMP_SKEW_MINUTES: ${FUTURE_TIMESTAMP_SKEW_MINUTES:-5}
+      EXPECTED_DAILY_READINGS_PER_DEVICE: ${EXPECTED_DAILY_READINGS_PER_DEVICE:-96}
+      GAP_THRESHOLD_MINUTES: ${GAP_THRESHOLD_MINUTES:-30}
+      EVENT_MAX_INTERVAL_MINUTES: ${EVENT_MAX_INTERVAL_MINUTES:-15}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  airrigate_pg_data:
