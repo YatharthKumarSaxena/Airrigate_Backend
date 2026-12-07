@@ -23,6 +23,7 @@ require_farm = require_resource_exists(
     repo_factory=PostgresFarmRepository,
     loader_method="get_by_id",
     param_name="id",
+    id_type=int,
 )
 
 

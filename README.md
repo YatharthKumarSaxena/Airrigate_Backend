@@ -353,7 +353,7 @@ Observed responses from `GET /zones/{id}/irrigation-events`:
 
 ## 21. Known Limitations
 
-- **Single-Host Execution Verification**: In the development environment used to author this project, the Docker daemon (`docker.service`) was inactive and required elevated privileges to start, so live end-to-end replay verification was executed against local Uvicorn + SQLite while PostgreSQL DDL generation (`alembic upgrade head --sql`) and `docker compose config` were validated statically.
+- **Host Port Mapping (`5433:5432`)**: `docker-compose.yml` exposes PostgreSQL on host port `5433` (while keeping `db:5432` inside the Compose network) to avoid colliding with any local PostgreSQL instance on `5432`.
 - **No Rate Limiting**: Per-gateway rate limiting is not enabled yet (can be added cleanly as a Redis-backed or token-bucket dependency).
 - **In-Memory Analytics Materialization**: Daily rollups and event segmentation load readings for the requested zone/window into Python memory; for multi-year queries, streaming or SQL window-function pushdown would be needed.
 

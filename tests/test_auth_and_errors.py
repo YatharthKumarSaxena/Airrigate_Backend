@@ -97,6 +97,13 @@ def test_not_found_endpoints_return_404_error_envelope(client: TestClient) -> No
         assert body["error"]["code"] == "NOT_FOUND"
         assert isinstance(body["error"]["message"], str)
 
+    # Non-integer numeric resource IDs must fail FastAPI path validation (422)
+    # before reaching PostgreSQL integer equality queries.
+    for invalid_path in ("/zones/abc/daily", "/farms/abc/rejections"):
+        bad_id_res = client.get(invalid_path)
+        assert bad_id_res.status_code == 422
+        assert bad_id_res.json()["error"]["code"] == "VALIDATION_ERROR"
+
 
 def test_malformed_json_body_returns_422_error_envelope(client: TestClient) -> None:
     """

@@ -34,14 +34,17 @@ def require_resource_exists(
     repo_factory: Callable[[Session], Any],
     loader_method: str,
     param_name: str,
+    id_type: type[int] | type[str] = str,
 ) -> Callable[..., Any]:
     """
     Factory that builds a FastAPI dependency verifying a path resource exists.
 
     Why this factory exists:
         Device, Zone, and Farm GET endpoints all share the same "fetch by ID or
-        return HTTP 404" contract. Parameterizing the repository and loader method
-        keeps every route concise and guarantees consistent 404 error payloads.
+        return HTTP 404" contract. Parameterizing the repository, loader method,
+        and `id_type` ensures FastAPI parses numeric IDs (`int`) for Farms/Zones
+        and string IDs (`str`) for Devices so PostgreSQL receives strictly typed
+        SQL bind parameters.
 
     Parameters:
         resource_name (str): Human-readable entity name for 404 messages
@@ -50,6 +53,7 @@ def require_resource_exists(
             accepting a SQLAlchemy `Session`.
         loader_method (str): Method name on the repository that accepts the resource ID.
         param_name (str): Path parameter name in the FastAPI route (e.g., `"id"`).
+        id_type (type[int] | type[str]): Expected Python/OpenAPI type for `{id}`.
 
     Returns:
         Callable[..., Any]: FastAPI dependency returning the loaded ORM entity.
@@ -66,7 +70,8 @@ def require_resource_exists(
         Resolve and verify the requested entity from PostgreSQL via FastAPI DI.
 
         Parameters:
-            id (Any): Path resource identifier (`{id}`) extracted by FastAPI.
+            id (int | str): Path resource identifier (`{id}`) parsed by FastAPI
+                according to `id_type`.
             session (Session): Request-scoped SQLAlchemy database session.
 
         Returns:
@@ -82,7 +87,9 @@ def require_resource_exists(
             raise NotFoundError(f"{resource_name} '{id}' was not found")
         return entity
 
-    # Preserve distinct parameter metadata for clean OpenAPI documentation.
+    # Apply the target path type annotation so FastAPI/Pydantic validates and
+    # coerces `{id}` to `int` (for Farms/Zones) or `str` (for Devices).
+    _dependency.__annotations__["id"] = id_type
     _dependency.__name__ = f"require_{resource_name.lower()}_exists"
     return _dependency
 

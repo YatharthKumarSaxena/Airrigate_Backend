@@ -31,6 +31,7 @@ require_zone_with_farm = require_resource_exists(
     repo_factory=PostgresZoneRepository,
     loader_method="get_with_farm",
     param_name="id",
+    id_type=int,
 )
 
 
