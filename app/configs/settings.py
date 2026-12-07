@@ -58,7 +58,16 @@ class Settings(BaseSettings):
     @field_validator("log_level")
     @classmethod
     def normalize_log_level(cls, value: str) -> str:
-        """Normalize log level strings to uppercase for Python's `logging` module."""
+        """
+        Normalize log level strings to uppercase for Python's `logging` module.
+
+        Parameters:
+            value (str): Raw log level string from environment configuration
+                (e.g., `"info"`, `"DEBUG"`).
+
+        Returns:
+            str: Trimmed uppercase log level name accepted by `logging.setLevel`.
+        """
         return value.strip().upper()
 
     @property

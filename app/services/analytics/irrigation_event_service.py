@@ -141,6 +141,7 @@ class IrrigationEventService:
         current_run: list[Reading] = []
 
         def _flush_current_run() -> None:
+            """Finalize the active positive-flow run into an `IrrigationEventResponse`."""
             if not current_run:
                 return
             events.append(

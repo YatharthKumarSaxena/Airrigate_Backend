@@ -51,6 +51,15 @@ def get_farm_rejections(
 ) -> FarmRejectionsResponse:
     """
     Return rejected telemetry readings for a farm ordered newest-first.
+
+    Parameters:
+        farm (Farm): Verified `Farm` injected by `require_farm` (404 if missing).
+        reason (str | None): Optional canonical rejection reason filter.
+        limit (int): Maximum number of rejection records to return (`1..500`).
+        session (Session): Request-scoped SQLAlchemy session.
+
+    Returns:
+        FarmRejectionsResponse: Matching rejection audit items with raw payloads.
     """
     return get_farm_rejections_controller(
         farm=farm,

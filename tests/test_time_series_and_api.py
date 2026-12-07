@@ -23,7 +23,13 @@ GREEN_ACRES_KEY = "ga-gw-7f3c91"
 
 
 def _ingest(client: TestClient, readings: list[dict[str, object]]) -> None:
-    """Helper posting valid readings to Green Acres during test setup."""
+    """
+    Helper posting valid readings to Green Acres during test setup.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+        readings (list[dict[str, object]]): Valid sensor reading payloads.
+    """
     res = client.post(
         "/telemetry",
         headers={"X-Gateway-Key": GREEN_ACRES_KEY},
@@ -37,6 +43,9 @@ def test_device_readings_cursor_pagination_and_utc_normalization(client: TestCli
     """
     Readings ingested out of order and with +05:30 offsets must be returned sorted
     in UTC with deterministic cursor pagination across identical timestamps.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
     """
     _ingest(
         client,
@@ -82,6 +91,9 @@ def test_gap_detection_threshold_and_missing_slot_counts(client: TestClient) -> 
     """
     Exact 30-min intervals are NOT gaps; intervals > 30 min report accurate
     `from`, `to`, and `missing_readings`.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
     """
     _ingest(
         client,
@@ -122,6 +134,9 @@ def test_daily_rollup_asia_kolkata_boundary_and_empty_days(client: TestClient) -
     2026-11-09T18:15:00Z == 2026-11-09T23:45:00+05:30 -> local date 2026-11-09.
     2026-11-09T18:30:00Z == 2026-11-10T00:00:00+05:30 -> local date 2026-11-10.
     2026-11-11 has zero readings -> 0 water, null moisture, 0.0% completeness.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
     """
     _ingest(
         client,
@@ -204,11 +219,11 @@ def test_daily_rollup_asia_kolkata_boundary_and_empty_days(client: TestClient) -
 
 def test_irrigation_event_splitting_and_midnight_boundary_filtering(client: TestClient) -> None:
     """
-    Verify irrigation event detection across:
-        - Zero-value termination.
-        - Missing reading (> 15 min) splitting.
-        - Single positive reading validity.
-        - Midnight-crossing event preserved and filtered by local start date.
+    Verify irrigation event detection across zero-value termination, missing-slot
+    splitting, single-reading validity, and midnight-crossing date filtering.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
     """
     _ingest(
         client,
@@ -271,7 +286,12 @@ def test_irrigation_event_splitting_and_midnight_boundary_filtering(client: Test
 
 
 def test_farm_rejections_query_and_reason_filter(client: TestClient) -> None:
-    """Verify GET /farms/{id}/rejections filtering and invalid reason handling."""
+    """
+    Verify `GET /farms/{id}/rejections` filtering and invalid reason handling.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     client.post(
         "/telemetry",
         headers={"X-Gateway-Key": GREEN_ACRES_KEY},

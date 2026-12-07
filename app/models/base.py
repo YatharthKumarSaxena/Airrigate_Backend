@@ -51,6 +51,23 @@ class UtcDateTimeColumn(TypeDecorator[datetime]):
         value: datetime | None,
         dialect: Dialect,  # noqa: ARG002
     ) -> datetime | None:
+        """
+        Validate and normalize a Python `datetime` to UTC before SQL binding.
+
+        Why this check is mandatory:
+            Prevents naive timestamps from silently entering the persistence
+            layer as UTC if any code path bypasses schema/service validation.
+
+        Parameters:
+            value (datetime | None): Incoming datetime value to store, or None.
+            dialect (Dialect): Target SQLAlchemy dialect (PostgreSQL or SQLite).
+
+        Returns:
+            datetime | None: Timezone-aware datetime converted to `timezone.utc`.
+
+        Raises:
+            ValueError: If `value` is timezone-naive.
+        """
         if value is None:
             return None
         if value.tzinfo is None or value.utcoffset() is None:
@@ -62,9 +79,20 @@ class UtcDateTimeColumn(TypeDecorator[datetime]):
         value: datetime | None,
         dialect: Dialect,  # noqa: ARG002
     ) -> datetime | None:
+        """
+        Ensure timestamps read from SQL rows are always UTC-aware `datetime` objects.
+
+        Parameters:
+            value (datetime | None): Raw datetime returned by the DB driver.
+            dialect (Dialect): Active SQLAlchemy dialect.
+
+        Returns:
+            datetime | None: UTC-normalized timezone-aware datetime, or None.
+        """
         if value is None:
             return None
         if value.tzinfo is None:
+            # SQLite drops tzinfo on storage; restore UTC for the stored instant.
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
 

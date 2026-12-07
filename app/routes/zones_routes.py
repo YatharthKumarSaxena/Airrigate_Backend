@@ -61,6 +61,16 @@ def get_zone_daily(
     """
     Return daily water usage, moisture averages/minimums, and per-device
     completeness percentages grouped by the farm's local calendar date.
+
+    Parameters:
+        zone (Zone): Verified `Zone` with `zone.farm` loaded by `require_zone_with_farm`.
+        from_date (date | None): Inclusive farm-local start date (`YYYY-MM-DD`).
+        to_date (date | None): Inclusive farm-local end date (`YYYY-MM-DD`).
+        session (Session): Request-scoped SQLAlchemy session.
+        settings (Settings): Typed runtime settings (`expected_daily_readings_per_device`).
+
+    Returns:
+        ZoneDailyResponse: Daily rollups sorted ascending by farm-local date.
     """
     return get_zone_daily_controller(
         zone=zone,
@@ -97,6 +107,16 @@ def get_zone_irrigation_events(
 ) -> ZoneIrrigationEventsResponse:
     """
     Segment consecutive positive flow readings into discrete irrigation events.
+
+    Parameters:
+        zone (Zone): Verified `Zone` with `zone.farm` loaded by `require_zone_with_farm`.
+        from_date (date | None): Inclusive farm-local start date filter (`event.start`).
+        to_date (date | None): Inclusive farm-local end date filter (`event.start`).
+        session (Session): Request-scoped SQLAlchemy session.
+        settings (Settings): Typed runtime settings (`event_max_interval_minutes`).
+
+    Returns:
+        ZoneIrrigationEventsResponse: Chronological list of detected irrigation events.
     """
     return get_zone_irrigation_events_controller(
         zone=zone,

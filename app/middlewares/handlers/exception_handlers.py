@@ -72,7 +72,16 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-        """Handle predictable domain errors (`401`, `404`, `413`, `422`, `400`)."""
+        """
+        Handle predictable domain errors (`401`, `404`, `413`, `422`, `400`).
+
+        Parameters:
+            _request (Request): Active Starlette/FastAPI HTTP request.
+            exc (AppError): Domain exception carrying `status_code`, `code`, and `message`.
+
+        Returns:
+            JSONResponse: Canonical error JSON payload with `exc.status_code`.
+        """
         logger.warning(
             "Domain error raised",
             extra={
@@ -97,7 +106,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         _request: Request,
         exc: RequestValidationError,
     ) -> JSONResponse:
-        """Handle malformed JSON, missing envelopes, or invalid query/path types (HTTP 422)."""
+        """
+        Handle malformed JSON, missing envelopes, or invalid query/path types (HTTP 422).
+
+        Parameters:
+            _request (Request): Active Starlette/FastAPI HTTP request.
+            exc (RequestValidationError): Pydantic/FastAPI validation exception.
+
+        Returns:
+            JSONResponse: HTTP 422 error payload listing sanitized validation issues.
+        """
         sanitized_errors = [
             {
                 "location": [str(part) for part in err.get("loc", ())],
@@ -120,7 +138,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         _request: Request,
         exc: StarletteHTTPException,
     ) -> JSONResponse:
-        """Handle framework HTTP errors such as unknown routes (404) or method errors (405)."""
+        """
+        Handle framework HTTP errors such as unknown routes (404) or method errors (405).
+
+        Parameters:
+            _request (Request): Active Starlette/FastAPI HTTP request.
+            exc (StarletteHTTPException): Framework-level HTTP exception.
+
+        Returns:
+            JSONResponse: Standardized JSON error response matching `ErrorResponse`.
+        """
         if exc.status_code == 404:
             return JSONResponse(
                 status_code=404,
@@ -142,7 +169,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         _request: Request,
         exc: Exception,
     ) -> JSONResponse:
-        """Catch-all handler preventing internal stack traces from leaking to clients."""
+        """
+        Catch-all handler preventing internal stack traces from leaking to clients.
+
+        Parameters:
+            _request (Request): Active Starlette/FastAPI HTTP request.
+            exc (Exception): Unhandled server exception logged internally.
+
+        Returns:
+            JSONResponse: Safe HTTP 500 JSON error envelope.
+        """
         logger.exception("Unhandled server exception: %s", exc)
         return JSONResponse(
             status_code=500,

@@ -40,11 +40,19 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
     Manage FastAPI startup and shutdown lifecycle hooks.
 
-    Startup:
-        Verifies PostgreSQL connectivity before serving HTTP traffic so broken
-        database credentials or unreachable containers fail immediately.
-    Shutdown:
-        Disposes of the SQLAlchemy connection pool cleanly.
+    Why this exists:
+        Mirrors the reference server's fail-fast boot contract by probing
+        PostgreSQL before Uvicorn accepts HTTP requests and releasing pooled
+        connections gracefully on shutdown.
+
+    Parameters:
+        _app (FastAPI): ASGI application instance supplied by FastAPI lifespan protocol.
+
+    Yields:
+        None: Control returns to FastAPI while the application serves requests.
+
+    Raises:
+        SQLAlchemyError: Propagates immediately if PostgreSQL is unreachable at startup.
     """
     logger.info("Verifying PostgreSQL database connectivity")
     verify_database_connection()
@@ -52,6 +60,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        # Close all pooled database connections cleanly on container/process stop.
         get_engine().dispose()
         logger.info("Database connection pool disposed")
 

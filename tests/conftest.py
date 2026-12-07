@@ -65,6 +65,13 @@ def _build_test_engine(db_url: str) -> Engine:
         # FK/cascade tests behave consistently with PostgreSQL.
         @event.listens_for(engine, "connect")
         def _enable_sqlite_fk(dbapi_connection: object, _record: object) -> None:
+            """
+            Enable SQLite foreign-key enforcement on every newly opened connection.
+
+            Parameters:
+                dbapi_connection (object): Raw sqlite3 DBAPI connection object.
+                _record (object): SQLAlchemy pool connection record (unused).
+            """
             cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
@@ -76,7 +83,12 @@ def _build_test_engine(db_url: str) -> Engine:
 
 @pytest.fixture(scope="session")
 def test_engine() -> Generator[Engine, None, None]:
-    """Session-scoped database engine with schema created once for the test run."""
+    """
+    Session-scoped database engine with schema created once for the test run.
+
+    Yields:
+        Engine: Connected SQLAlchemy engine with all ORM tables created.
+    """
     get_settings.cache_clear()
     engine = _build_test_engine(_EFFECTIVE_TEST_DB_URL)
     Base.metadata.drop_all(bind=engine)
@@ -92,6 +104,12 @@ def test_engine() -> Generator[Engine, None, None]:
 def db_session_factory(test_engine: Engine) -> Generator[sessionmaker[Session], None, None]:
     """
     Provide a clean database state before each test function by clearing all tables.
+
+    Parameters:
+        test_engine (Engine): Session-scoped SQLAlchemy engine.
+
+    Yields:
+        sessionmaker[Session]: Factory producing clean, isolated sessions.
     """
     factory = sessionmaker(
         bind=test_engine,
@@ -114,14 +132,30 @@ def db_session_factory(test_engine: Engine) -> Generator[sessionmaker[Session], 
 
 @pytest.fixture(scope="function")
 def db_session(db_session_factory: sessionmaker[Session]) -> Generator[Session, None, None]:
-    """Yield an isolated SQLAlchemy session for direct service/repository tests."""
+    """
+    Yield an isolated SQLAlchemy session for direct service/repository tests.
+
+    Parameters:
+        db_session_factory (sessionmaker[Session]): Cleaned per-test session factory.
+
+    Yields:
+        Session: Active database session closed automatically after test completion.
+    """
     with db_session_factory() as session:
         yield session
 
 
 @pytest.fixture(scope="function")
 def seeded_session(db_session: Session) -> Session:
-    """Populate the test database with `data/seed.json` before executing the test."""
+    """
+    Populate the test database with `data/seed.json` before executing the test.
+
+    Parameters:
+        db_session (Session): Isolated per-test SQLAlchemy session.
+
+    Returns:
+        Session: The same session after committing seeded farms, zones, and devices.
+    """
     settings = get_settings()
     SeedService(session=db_session, gateway_key_pepper=settings.gateway_key_pepper).seed_from_file(
         SEED_JSON_PATH
@@ -136,10 +170,18 @@ def client(
 ) -> Generator[TestClient, None, None]:
     """
     FastAPI `TestClient` backed by the isolated test `db_session_factory`.
+
+    Parameters:
+        db_session_factory (sessionmaker[Session]): Factory injected into `get_db_session`.
+        seeded_session (Session): Fixture dependency guaranteeing seed data exists.
+
+    Yields:
+        TestClient: Configured FastAPI test client with dependency overrides active.
     """
     app = create_application()
 
     def _override_db_session() -> Generator[Session, None, None]:
+        """Yield a request-scoped test session and roll back on unhandled errors."""
         with db_session_factory() as session:
             try:
                 yield session

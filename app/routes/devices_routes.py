@@ -67,6 +67,17 @@ def get_device_readings(
 ) -> PaginatedReadingsResponse:
     """
     Retrieve chronologically ordered telemetry readings for a single device.
+
+    Parameters:
+        device (Device): Verified `Device` injected by `require_device` (404 if missing).
+        from_raw (str | None): Optional inclusive ISO 8601 start timestamp with timezone.
+        to_raw (str | None): Optional inclusive ISO 8601 end timestamp with timezone.
+        cursor (str | None): Optional opaque Base64 pagination token (`(ts, id)`).
+        limit (int): Maximum items returned per page (`1..500`).
+        session (Session): Request-scoped SQLAlchemy session.
+
+    Returns:
+        PaginatedReadingsResponse: Page of readings, `next_cursor`, and `has_more`.
     """
     return get_device_readings_controller(
         device=device,
@@ -105,6 +116,16 @@ def get_device_gaps(
     """
     Identify consecutive reading intervals exceeding 30 minutes and compute
     missing 15-minute slots.
+
+    Parameters:
+        device (Device): Verified `Device` injected by `require_device`.
+        from_raw (str | None): Optional inclusive ISO 8601 start timestamp with timezone.
+        to_raw (str | None): Optional inclusive ISO 8601 end timestamp with timezone.
+        session (Session): Request-scoped SQLAlchemy session.
+        settings (Settings): Typed runtime settings providing `gap_threshold_minutes`.
+
+    Returns:
+        DeviceGapsResponse: Detected gap intervals (`from`, `to`, `missing_readings`).
     """
     return get_device_gaps_controller(
         device=device,

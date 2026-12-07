@@ -28,7 +28,12 @@ SEED_PATH = Path(__file__).resolve().parent.parent / "data" / "seed.json"
 
 
 def test_missing_gateway_key_returns_401(client: TestClient) -> None:
-    """Missing X-Gateway-Key header must fail with HTTP 401 and canonical error JSON."""
+    """
+    Missing `X-Gateway-Key` header must fail with HTTP 401 and canonical error JSON.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     response = client.post("/telemetry", json={"readings": []})
     assert response.status_code == 401
     assert response.json() == {
@@ -40,7 +45,12 @@ def test_missing_gateway_key_returns_401(client: TestClient) -> None:
 
 
 def test_incorrect_gateway_key_returns_401(client: TestClient) -> None:
-    """Unrecognized X-Gateway-Key must fail with HTTP 401."""
+    """
+    Unrecognized `X-Gateway-Key` must fail with HTTP 401.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     response = client.post(
         "/telemetry",
         headers={"X-Gateway-Key": "wrong-key-123"},
@@ -51,7 +61,12 @@ def test_incorrect_gateway_key_returns_401(client: TestClient) -> None:
 
 
 def test_valid_gateway_key_succeeds(client: TestClient) -> None:
-    """Valid X-Gateway-Key authenticates the farm and returns HTTP 200."""
+    """
+    Valid `X-Gateway-Key` authenticates the farm and returns HTTP 200.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     response = client.post(
         "/telemetry",
         headers={"X-Gateway-Key": GREEN_ACRES_KEY},
@@ -62,7 +77,12 @@ def test_valid_gateway_key_succeeds(client: TestClient) -> None:
 
 
 def test_not_found_endpoints_return_404_error_envelope(client: TestClient) -> None:
-    """Missing devices, zones, farms, and unknown routes must return standardized 404 JSON."""
+    """
+    Missing devices, zones, farms, and unknown routes must return standardized 404 JSON.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     for path in (
         "/devices/NON-EXISTENT/readings",
         "/devices/NON-EXISTENT/gaps",
@@ -79,7 +99,12 @@ def test_not_found_endpoints_return_404_error_envelope(client: TestClient) -> No
 
 
 def test_malformed_json_body_returns_422_error_envelope(client: TestClient) -> None:
-    """Broken JSON syntax must be caught by centralized validation handler as HTTP 422."""
+    """
+    Broken JSON syntax must be caught by centralized validation handler as HTTP 422.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     response = client.post(
         "/telemetry",
         headers={
@@ -93,7 +118,12 @@ def test_malformed_json_body_returns_422_error_envelope(client: TestClient) -> N
 
 
 def test_duplicate_query_parameter_rejected(client: TestClient) -> None:
-    """Repeated scalar query parameters must be blocked by DuplicateQueryParameterMiddleware."""
+    """
+    Repeated scalar query parameters must be blocked by `DuplicateQueryParameterMiddleware`.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     response = client.get("/farms/1/rejections?reason=out_of_range&reason=unknown_device")
     assert response.status_code == 422
     body = response.json()
@@ -102,7 +132,12 @@ def test_duplicate_query_parameter_rejected(client: TestClient) -> None:
 
 
 def test_request_id_header_echoed_and_generated(client: TestClient) -> None:
-    """RequestContextMiddleware must preserve valid X-Request-ID or generate a UUIDv4."""
+    """
+    `RequestContextMiddleware` must preserve valid `X-Request-ID` or generate a UUIDv4.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     custom_id = str(uuid.uuid4())
     res_custom = client.get("/health", headers={"X-Request-ID": custom_id})
     assert res_custom.status_code == 200
@@ -115,7 +150,12 @@ def test_request_id_header_echoed_and_generated(client: TestClient) -> None:
 
 
 def test_seed_is_idempotent_and_hashes_gateway_keys(seeded_session: Session) -> None:
-    """Running SeedService repeatedly must not duplicate rows or store plaintext keys."""
+    """
+    Running `SeedService` repeatedly must not duplicate rows or store plaintext keys.
+
+    Parameters:
+        seeded_session (Session): Database session already seeded once by fixture.
+    """
     settings = get_settings()
     service = SeedService(
         session=seeded_session,

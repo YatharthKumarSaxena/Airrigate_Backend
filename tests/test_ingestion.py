@@ -30,7 +30,13 @@ HILL_ORCHARD_KEY = "ho-gw-22b8e0"
 
 
 def test_valid_readings_and_boundary_values(client: TestClient, db_session: Session) -> None:
-    """Valid flow and moisture boundary values (0, 2000, 100) must be stored in UTC."""
+    """
+    Valid flow and moisture boundary values (0, 2000, 100) must be stored in UTC.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+        db_session (Session): Database session used to assert persisted row count.
+    """
     payload = {
         "readings": [
             {
@@ -71,6 +77,10 @@ def test_validation_rules_and_strict_precedence_order(
 ) -> None:
     """
     Verify all rejection reasons, strict Rule 1->4 precedence, and rejection audit persistence.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+        db_session (Session): Database session used to verify raw rejection rows.
     """
     now_utc = datetime.now(timezone.utc)
     within_skew_ts = (now_utc + timedelta(minutes=3)).isoformat().replace("+00:00", "Z")
@@ -131,7 +141,12 @@ def test_validation_rules_and_strict_precedence_order(
 
 
 def test_duplicate_detection_intra_batch_and_repeat_submission(client: TestClient) -> None:
-    """Duplicate (device_id, seq) must be skipped within and across batch submissions."""
+    """
+    Duplicate `(device_id, seq)` must be skipped within and across batch submissions.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     payload = {
         "readings": [
             {"device_id": "GA-Z1-FLOW", "seq": 100, "ts": "2026-11-10T00:00:00Z", "value": 10.0},
@@ -158,7 +173,12 @@ def test_duplicate_detection_intra_batch_and_repeat_submission(client: TestClien
 
 
 def test_batch_size_limit_500_vs_501(client: TestClient) -> None:
-    """Batch of 500 readings succeeds; batch of 501 readings returns HTTP 413."""
+    """
+    Batch of 500 readings succeeds; batch of 501 readings returns HTTP 413.
+
+    Parameters:
+        client (TestClient): Seeded FastAPI test client.
+    """
     base_ts = datetime(2026, 11, 10, 0, 0, tzinfo=timezone.utc)
     readings_500 = [
         {
@@ -201,10 +221,15 @@ def test_concurrent_identical_batches_prevent_duplicates(
     """
     Simultaneous requests containing identical readings must never create duplicates
     or fail with IntegrityError 500s.
+
+    Parameters:
+        db_session_factory (sessionmaker[Session]): Shared session factory across threads.
+        seeded_session (Session): Fixture ensuring seed data is committed beforehand.
     """
     app = create_application()
 
     def _override_db() -> object:
+        """Yield an independent database session per concurrent worker thread."""
         with db_session_factory() as session:
             yield session
 
@@ -225,6 +250,7 @@ def test_concurrent_identical_batches_prevent_duplicates(
     }
 
     def _submit() -> dict[str, object]:
+        """Post the shared 20-reading batch from an isolated TestClient worker."""
         with TestClient(app) as worker_client:
             res = worker_client.post(
                 "/telemetry",

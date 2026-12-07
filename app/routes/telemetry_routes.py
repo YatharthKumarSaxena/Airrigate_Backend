@@ -40,10 +40,20 @@ def post_telemetry(
     """
     Ingest up to 500 sensor readings from an authenticated farm gateway.
 
-    Route Dependencies:
+    Execution Flow:
         1. `authenticate_gateway`: Validates `X-Gateway-Key` (401 on failure).
-        2. `get_db_session`: Provides a transactional SQLAlchemy session.
+        2. `get_db_session`: Opens a transactional SQLAlchemy session.
         3. `get_settings`: Injects batch size and timestamp skew limits.
+        4. Delegates to `ingest_telemetry_controller` for 413 check & ingestion.
+
+    Parameters:
+        payload (TelemetryBatchRequest): Tolerant batch envelope holding raw reading dicts.
+        farm (Farm): Authenticated `Farm` entity resolved from `X-Gateway-Key`.
+        session (Session): Request-scoped SQLAlchemy session.
+        settings (Settings): Typed runtime settings.
+
+    Returns:
+        TelemetryBatchResponse: Accepted count, duplicate count, and indexed rejections.
     """
     return ingest_telemetry_controller(
         payload=payload,

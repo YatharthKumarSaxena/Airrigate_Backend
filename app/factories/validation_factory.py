@@ -62,6 +62,19 @@ def require_resource_exists(
         id: Any,  # noqa: A002 - matches FastAPI `{id}` path parameter name across routes.
         session: Session = Depends(get_db_session),
     ) -> Any:
+        """
+        Resolve and verify the requested entity from PostgreSQL via FastAPI DI.
+
+        Parameters:
+            id (Any): Path resource identifier (`{id}`) extracted by FastAPI.
+            session (Session): Request-scoped SQLAlchemy database session.
+
+        Returns:
+            Any: Loaded ORM entity instance (`Farm`, `Zone`, or `Device`).
+
+        Raises:
+            NotFoundError: HTTP 404 when the entity does not exist in PostgreSQL.
+        """
         repo = repo_factory(session)
         loader = getattr(repo, loader_method)
         entity = loader(id)
@@ -71,7 +84,6 @@ def require_resource_exists(
 
     # Preserve distinct parameter metadata for clean OpenAPI documentation.
     _dependency.__name__ = f"require_{resource_name.lower()}_exists"
-    _dependency.__doc__ = f"Verify that {resource_name} `{param_name}` exists or raise 404."
     return _dependency
 
 
