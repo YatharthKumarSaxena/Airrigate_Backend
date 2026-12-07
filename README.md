@@ -169,7 +169,7 @@ PostgreSQL handles UTC filtering and deterministic `(ts, id)` ordering via the c
 
 ---
 
-## 9. API Endpoint Documentation
+## 9. API Endpoint Documentation & Examples
 
 Interactive OpenAPI documentation is served at **`http://localhost:8000/docs`**.
 
@@ -183,6 +183,92 @@ Interactive OpenAPI documentation is served at **`http://localhost:8000/docs`**.
 | `GET` | `/zones/{id}/irrigation-events` | Continuous positive flow runs split by `0` or > 15-min gaps |
 | `GET` | `/farms/{id}/rejections` | Rejected payloads for a farm, filterable by `reason` |
 
+### Authentication (`X-Gateway-Key`)
+- `POST /telemetry` requires the `X-Gateway-Key` HTTP header matching a seeded farm's hashed `gateway_key_hash` (HMAC-SHA256 with `GATEWAY_KEY_PEPPER`).
+- Sample keys from `data/seed.json` (for local/Docker testing):
+  - **Green Acres** (`farm_id=1`): `ga-gw-7f3c91`
+  - **Hill Orchard** (`farm_id=2`): `ho-gw-22b8e0`
+- Missing or unrecognized keys return HTTP `401`:
+  ```json
+  {
+    "error": {
+      "code": "UNAUTHORIZED",
+      "message": "Invalid gateway credentials"
+    }
+  }
+  ```
+
+### Example Requests & Responses
+
+1. **Ingest Telemetry Batch (`POST /telemetry`)**
+```bash
+curl -s -X POST http://localhost:8000/telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-Gateway-Key: ga-gw-7f3c91" \
+  -d '{
+    "readings": [
+      {"device_id": "GA-Z1-FLOW", "seq": 1001, "ts": "2026-11-10T00:45:00Z", "value": 450.5},
+      {"device_id": "GA-Z1-MOIST", "seq": 1001, "ts": "2026-11-10T00:45:00Z", "value": 134.0}
+    ]
+  }'
+```
+Response (`200 OK`):
+```json
+{
+  "accepted": 1,
+  "duplicates": 0,
+  "rejected": [
+    {"index": 1, "reason": "out_of_range"}
+  ]
+}
+```
+
+2. **Paginated Device Readings (`GET /devices/{id}/readings`)**
+```bash
+curl -s "http://localhost:8000/devices/GA-Z1-FLOW/readings?from=2026-11-10T00:45:00Z&limit=2"
+```
+Response (`200 OK`):
+```json
+{
+  "device_id": "GA-Z1-FLOW",
+  "items": [
+    {"id": 97, "device_id": "GA-Z1-FLOW", "seq": 26, "ts": "2026-11-10T00:45:00Z", "value": 463.8},
+    {"id": 101, "device_id": "GA-Z1-FLOW", "seq": 27, "ts": "2026-11-10T01:00:00Z", "value": 452.1}
+  ],
+  "next_cursor": "eyJ0cyI6IjIwMjYtMTEtMTBUMDE6MDA6MDBaIiwiaWQiOjEwMX0=",
+  "has_more": true
+}
+```
+
+3. **Device Gaps (`GET /devices/{id}/gaps`)**
+```bash
+curl -s "http://localhost:8000/devices/GA-Z2-MOIST/gaps"
+```
+Response (`200 OK`):
+```json
+{
+  "device_id": "GA-Z2-MOIST",
+  "gaps": [
+    {"from": "2026-11-11T07:15:00Z", "to": "2026-11-11T09:30:00Z", "missing_readings": 8}
+  ]
+}
+```
+
+4. **Daily Zone Summary (`GET /zones/{id}/daily`)**
+```bash
+curl -s "http://localhost:8000/zones/1/daily?from=2026-11-10&to=2026-11-10"
+```
+
+5. **Irrigation Events (`GET /zones/{id}/irrigation-events`)**
+```bash
+curl -s "http://localhost:8000/zones/1/irrigation-events?from=2026-11-10&to=2026-11-10"
+```
+
+6. **Farm Rejections (`GET /farms/{id}/rejections`)**
+```bash
+curl -s "http://localhost:8000/farms/1/rejections?reason=unknown_device"
+```
+
 ### Cursor Pagination Design (`GET /devices/{id}/readings`)
 Cursors are URL-safe Base64 JSON tokens encoding `{"ts": "<utc-iso>", "id": <reading_id>}`. Queries execute PostgreSQL row-value comparison `(ts, id) > (cursor_ts, cursor_id)` with `ORDER BY ts ASC, id ASC LIMIT limit + 1`. Pairing `ts` with primary key `id` guarantees deterministic paging even when multiple readings share the same timestamp.
 
@@ -191,8 +277,13 @@ Date filters (`from` and `to`) on `GET /zones/{id}/irrigation-events` are evalua
 
 ---
 
-## 10. Environment Configuration
+## 10. Prerequisites & Environment Configuration
 
+### Prerequisites
+- **Docker** (24+) and **Docker Compose** (v2+) for containerized API + PostgreSQL 16 execution.
+- **Python 3.11+** (only required if running scripts/tests directly on the host outside Docker).
+
+### Environment Setup
 Copy `.env.example` to `.env` for local runs (Docker Compose supplies container defaults automatically):
 
 | Variable | Required | Default | Description |
@@ -207,10 +298,11 @@ Copy `.env.example` to `.env` for local runs (Docker Compose supplies container 
 
 ## 11. Docker Startup
 
-Start PostgreSQL and the FastAPI service (automatically runs `alembic upgrade head` on startup):
+Start PostgreSQL 16 (`localhost:5433` on host, `db:5432` internally) and the FastAPI service (automatically runs `alembic upgrade head` on startup):
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose ps
 ```
 
 Verify health & Swagger UI:
@@ -252,7 +344,7 @@ python -m scripts.seed
 Replay `data/telemetry.jsonl` in batches of 100 against the running API:
 
 ```bash
-# Against Docker API on localhost:8000
+# Against Docker API from host
 python -m scripts.replay --api-url http://localhost:8000 --batch-size 100
 
 # Or inside Docker network
@@ -264,14 +356,18 @@ docker compose exec api python -m scripts.replay --api-url http://localhost:8000
 ## 15. Testing Instructions
 
 ```bash
-# Run full suite (uses isolated SQLite fallback if TEST_DATABASE_URL is not set)
-pytest -q
+# Inside Docker (isolated SQLite fallback)
+docker compose exec api pytest -v
 
-# Run against PostgreSQL
-TEST_DATABASE_URL=postgresql+psycopg://airrigate:airrigate_pass@localhost:5432/airrigate_test pytest -v
+# Inside Docker against dedicated PostgreSQL 16 test database
+docker compose exec db psql -U airrigate -d airrigate -c "CREATE DATABASE airrigate_test;"
+docker compose exec -e TEST_DATABASE_URL=postgresql+psycopg://airrigate:airrigate_pass@db:5432/airrigate_test api pytest -v
+
+# From host against Docker PostgreSQL (port 5433)
+TEST_DATABASE_URL=postgresql+psycopg://airrigate:airrigate_pass@localhost:5433/airrigate_test pytest -v
 ```
 
-*(Note: Running `pytest` resets tables in the target `TEST_DATABASE_URL` database, so always point `TEST_DATABASE_URL` at a dedicated test database rather than your seeded development database.)*
+*(Note: Running `pytest` resets tables in `TEST_DATABASE_URL`, so always point `TEST_DATABASE_URL` at a dedicated test database such as `airrigate_test` rather than your seeded `airrigate` database.)*
 
 ---
 
